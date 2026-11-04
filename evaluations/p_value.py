@@ -84,8 +84,8 @@ print(f"Total Paired Runs: {len(common_runs)}")
 mean1, std1 = np.mean(aligned_exp1), np.std(aligned_exp1, ddof=1)
 mean2, std2 = np.mean(aligned_exp2), np.std(aligned_exp2, ddof=1)
 
-print(f"{args.task1}: {mean1:.4f} (+- {std1:.4f})")
-print(f"{args.task2}: {mean2:.4f} (+- {std2:.4f})")
+print(f"{args.task1}: {mean1*100 :.2f} ± {std1*100 :.2f}")
+print(f"{args.task2}: {mean2*100 :.2f} ± {std2*100 :.2f}")
 
 # Calculate Paired t-test
 if len(common_runs) > 1:
