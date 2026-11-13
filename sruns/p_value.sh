@@ -10,10 +10,10 @@ export SIF="/petrobr/parceirosbr/spfm/singularity/amd64/deeprock/ngc/MINERVA_v0_
 # Create a central folder for the SLURM logs
 BASE_NAME="deeplab_aspp_pretrain_fullft"
 
-TASK1="facies/aicrowd_seamai"
-TASK2="facies/aicrowd_seamai+crop"
+TASK1="salt/tgs"
+TASK2="salt/tgs+vflip"
 
-METRIC="epoch_test_miou-macro"
+METRIC="epoch_test_tgs-iou"
 
 P_VALUE_DIR="$PROJECT_ROOT/outputs/$BASE_NAME/$TASK2/p_value"
 mkdir -p "$P_VALUE_DIR"

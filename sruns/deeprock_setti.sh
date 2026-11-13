@@ -10,7 +10,7 @@ NUM_EXPERIMENTS=10
 PREDICTION_HEAD="aspp"
 USE_RANDOM="false"
 FREEZE="false"
-TASKS="facies:aicrowd_seamai+crop"
+TASKS="salt:tgs+hflip+vflip"
 LR="1e-4"
 STAGES="train+evaluate"
 
@@ -57,7 +57,7 @@ for (( i=0; i<NUM_EXPERIMENTS; i++ )); do
 #SBATCH --gpus-per-node=1
 #SBATCH --partition=ict-gh200
 #SBATCH --account=spfm
-#SBATCH --time=12:00:00
+#SBATCH --time=24:00:00
 #SBATCH --output=${JOBS_OUT_DIR}/%j.out
 #SBATCH --error=${JOBS_OUT_DIR}/%j.err
 

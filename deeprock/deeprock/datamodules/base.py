@@ -13,6 +13,39 @@ from minerva.data.datasets.base import SimpleDataset
 from deeprock.datamodules.subsets import RandomSubset, BinaryTreeSubset, FirstNSubset
 
 
+def _describe_transforms(pipeline: Any) -> str:
+    if pipeline is None:
+        return "None"
+
+    transforms = getattr(pipeline, "transforms", None)
+    if transforms is None:
+        state = getattr(pipeline, "__dict__", {})
+        transforms = next(
+            (value for value in state.values() if isinstance(value, (list, tuple))),
+            None,
+        )
+    if transforms is None:
+        return f"{type(pipeline).__name__}({pipeline!r})"
+
+    descriptions = []
+    for transform in transforms:
+        details = [
+            f"{name}={getattr(transform, name)!r}"
+            for name in (
+                "prob",
+                "possible_axis",
+                "num_samples",
+                "crop_size",
+                "pad_mode",
+                "cast_to",
+            )
+            if hasattr(transform, name)
+        ]
+        suffix = f"({', '.join(details)})" if details else ""
+        descriptions.append(f"{type(transform).__name__}{suffix}")
+    return " -> ".join(descriptions)
+
+
 class DeepRockDataset(SimpleDataset):
     def __init__(
         self,
@@ -331,30 +364,55 @@ class DeepRockDataModule(L.LightningDataModule):
 
     def get_dataset(self, stage: Literal["train", "test", "val"]) -> DeepRockDataset:
         dataset_config = self.AVAILABLE_DATASETS[self.dataset]
+        transform_config = (
+            dataset_config
+            if stage == "train"
+            else self.AVAILABLE_DATASETS[self.dataset.split("+", 1)[0]]
+        )
         partition = (
             self.partition
             if self.partition is not None
             else dataset_config["partition"]
         )
+        # Augmentation variants are hard-coded configuration keys, but the
+        # processed files remain under the base dataset directory.
+        dataset_path = self.dataset.split("+", 1)[0]
+        data_path = (
+            self.root_dir
+            / "processed"
+            / self.task
+            / dataset_path
+            / partition
+            / stage
+            / self.data_relpath
+        )
+        label_path = (
+            self.root_dir
+            / "processed"
+            / self.task
+            / dataset_path
+            / partition
+            / stage
+            / self.label_relpath
+        )
+        print(
+            f"[AUGMENTATION CHECK] stage={stage}; requested_dataset={self.dataset}; "
+            f"files_from={dataset_path}; "
+            f"data_transforms={_describe_transforms(transform_config['data_transforms'])}; "
+            f"label_transforms={_describe_transforms(transform_config['label_transforms'])}",
+            flush=True,
+        )
+        print(
+            f"[DATA PATHS] stage={stage}; data={data_path}; labels={label_path}",
+            flush=True,
+        )
         readers = [
             dataset_config["readers"][stage][0][0](
-                self.root_dir
-                / "processed"
-                / self.task
-                / self.dataset
-                / partition
-                / stage
-                / self.data_relpath,
+                data_path,
                 **dataset_config["readers"][stage][0][1],
             ),
             dataset_config["readers"][stage][1][0](
-                self.root_dir
-                / "processed"
-                / self.task
-                / self.dataset
-                / partition
-                / stage
-                / self.label_relpath,
+                label_path,
                 **dataset_config["readers"][stage][1][1],
             ),
         ]
@@ -368,8 +426,8 @@ class DeepRockDataModule(L.LightningDataModule):
             channels=self.channels,
             seed=self.seed,
             readers=readers,
-            data_transforms=dataset_config["data_transforms"],
-            label_transforms=dataset_config["label_transforms"],
+            data_transforms=transform_config["data_transforms"],
+            label_transforms=transform_config["label_transforms"],
             task_type=self.task_type,
         )
 

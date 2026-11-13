@@ -190,7 +190,8 @@ def benchmark(
     data_dir = Path(data_dir)
     logs_dir = Path(logs_dir)
 
-    base_task = task.split('+')[0]
+    task_parts = task.split('+')
+    base_task = task_parts[0]
 
     selected_task = TASKS.get(base_task)
     if selected_task is None:
@@ -199,7 +200,14 @@ def benchmark(
         )
 
     # Task kwargs is the dataset kwargs for the selected
-    task_kwargs = selected_task[1]
+    # Keep task lookup separate from dataset variant selection. The task
+    # registry uses the base task name, while datamodules use hard-coded
+    # dataset keys such as "aicrowd_seamai+hflip" to select transforms.
+    task_kwargs = selected_task[1].copy()
+    if len(task_parts) > 1:
+        task_kwargs["dataset"] = (
+            f"{task_kwargs['dataset']}+{'+'.join(task_parts[1:])}"
+        )
     # override batch size if provided as argument
     if batch_size is not None:
         task_kwargs["batch_size"] = batch_size
@@ -224,6 +232,11 @@ def benchmark(
         **task_kwargs,
     )
 
+    print(
+        f"[TASK ROUTING] requested_task={task}; registry_task={base_task}; "
+        f"dataset_config={task_kwargs.get('dataset')}",
+        flush=True,
+    )
     deeprock_task.setup()
 
     if deeprock_task.task_type is None:
