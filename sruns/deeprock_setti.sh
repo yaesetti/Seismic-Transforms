@@ -10,7 +10,7 @@ NUM_EXPERIMENTS=10
 PREDICTION_HEAD="aspp"
 USE_RANDOM="false"
 FREEZE="false"
-TASKS="salt:tgs+hflip+vflip"
+TASKS="binary_channel_identification:cigChannel+vflip"
 LR="1e-4"
 STAGES="train+evaluate"
 

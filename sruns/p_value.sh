@@ -10,10 +10,14 @@ export SIF="/petrobr/parceirosbr/spfm/singularity/amd64/deeprock/ngc/MINERVA_v0_
 # Create a central folder for the SLURM logs
 BASE_NAME="deeplab_aspp_pretrain_fullft"
 
-TASK1="salt/tgs"
-TASK2="salt/tgs+vflip"
+TASK1="binary_channel_identification/cigChannel"
+TASK2="binary_channel_identification/cigChannel+hflip"
 
-METRIC="epoch_test_tgs-iou"
+# DeepRock lowercases task and dataset path components when creating log dirs.
+INPUT_TASK1="${TASK1,,}"
+INPUT_TASK2="${TASK2,,}"
+
+METRIC="epoch_test_iou_jaccard"
 
 P_VALUE_DIR="$PROJECT_ROOT/outputs/$BASE_NAME/$TASK2/p_value"
 mkdir -p "$P_VALUE_DIR"
@@ -36,7 +40,7 @@ singularity exec \
     --bind "$WORKSPACE":"$WORKSPACE" \
     --bind /petrobr/parceirosbr/home/vinicius.soares/workspace:/petrobr/parceirosbr/home/vinicius.soares/workspace \
     --bind /petrobr/parceirosbr/spfm:/petrobr/parceirosbr/spfm \
-    "$SIF" bash -c "python3 $SCRIPT_PATH --task1 $TASK1 --task2 $TASK2 --metric $METRIC"
+    "$SIF" bash -c "python3 $SCRIPT_PATH --task1 $INPUT_TASK1 --task2 $INPUT_TASK2 --metric $METRIC"
 EOT
 
 echo "✅ Submitted p_value for $BASE_NAME for $TASK1 and $TASK2"
