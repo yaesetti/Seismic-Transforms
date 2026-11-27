@@ -2,3 +2,7 @@
 	path = seismic-datasets
 	url = git@github.com:discovery-unicamp/seismic-datasets.git
 	branch = main
+[submodule "Minerva"]
+	path = Minerva
+	url = git@github.com:discovery-unicamp/Minerva.git
+	branch = transforms-1.0
