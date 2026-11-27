@@ -6,11 +6,11 @@ SCRIPT_PATH="$PROJECT_ROOT/deeprock/deeprock_setti.py"
 export SIF="/petrobr/parceirosbr/spfm/singularity/arm64/deeprock/ngc/MINERVA_v0_3_9-beta-SPINN_v0_0_1.sif"
 
 
-NUM_EXPERIMENTS=10
+NUM_EXPERIMENTS=1
 PREDICTION_HEAD="aspp"
 USE_RANDOM="false"
 FREEZE="false"
-TASKS="binary_channel_identification:cigChannel+vflip"
+TASKS="salt:tgs+gblur"
 LR="1e-4"
 STAGES="train+evaluate"
 
@@ -75,6 +75,7 @@ nvidia-smi
 
 singularity exec --nv \
     --bind "$WORKSPACE":"$WORKSPACE" \
+    --env PYTHONPATH="$PROJECT_ROOT/Minerva" \
     --bind /petrobr/parceirosbr/home/vinicius.soares/workspace:/petrobr/parceirosbr/home/vinicius.soares/workspace \
     --bind /petrobr/parceirosbr/spfm:/petrobr/parceirosbr/spfm \
     "$SIF" bash -c "python3 $SCRIPT_PATH $PY_ARGS --seed $i"
