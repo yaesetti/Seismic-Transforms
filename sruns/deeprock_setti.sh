@@ -75,7 +75,6 @@ nvidia-smi
 
 singularity exec --nv \
     --bind "$WORKSPACE":"$WORKSPACE" \
-    --env PYTHONPATH="$PROJECT_ROOT/Minerva" \
     --bind /petrobr/parceirosbr/home/vinicius.soares/workspace:/petrobr/parceirosbr/home/vinicius.soares/workspace \
     --bind /petrobr/parceirosbr/spfm:/petrobr/parceirosbr/spfm \
     "$SIF" bash -c "python3 $SCRIPT_PATH $PY_ARGS --seed $i"
