@@ -11,7 +11,7 @@ export SIF="/petrobr/parceirosbr/spfm/singularity/amd64/deeprock/ngc/MINERVA_v0_
 BASE_NAME="deeplab_aspp_pretrain_fullft"
 
 TASK1="binary_channel_identification/cigChannel"
-TASK2="binary_channel_identification/cigChannel+hflip"
+TASK2="binary_channel_identification/cigChannel+vflip"
 
 # DeepRock lowercases task and dataset path components when creating log dirs.
 INPUT_TASK1="${TASK1,,}"

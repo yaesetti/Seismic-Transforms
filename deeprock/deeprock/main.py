@@ -208,6 +208,9 @@ def benchmark(
         task_kwargs["dataset"] = (
             f"{task_kwargs['dataset']}+{'+'.join(task_parts[1:])}"
         )
+    # Use the execution id as the run seed throughout the task/data module,
+    # matching the seed applied to Lightning below.
+    task_kwargs["seed"] = execution_id
     # override batch size if provided as argument
     if batch_size is not None:
         task_kwargs["batch_size"] = batch_size
