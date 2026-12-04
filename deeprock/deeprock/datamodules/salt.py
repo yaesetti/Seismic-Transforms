@@ -1,7 +1,7 @@
 import numpy as np
 from minerva.transforms.transform import CastTo, TransformPipeline
 from minerva.transforms.random_transform import RandomFlip, RandomCrop
-from seismic.transforms_temp import RandomGaussianBlur
+from seismic.transforms_temp import RandomGaussianBlur, RandomVerticalPatchSwap
 
 
 from deeprock.datamodules.base import DeepRockDataModule
@@ -23,6 +23,12 @@ class SaltDataModule(DeepRockDataModule):
         num_samples=1,
         kernel_size=7,
         sigma_range=(0.1, 1.5),
+        prob=0.5,
+        channel_axis=0,
+    )
+    shared_vps = RandomVerticalPatchSwap(
+        num_samples=2,
+        patch_fraction=0.1,
         prob=0.5,
         channel_axis=0,
     )
@@ -186,6 +192,34 @@ class SaltDataModule(DeepRockDataModule):
             "label_transforms": TransformPipeline([
                 to_binary_mask,
                 CastTo("int64"),
+            ]),
+            "out_channels": 1,
+        },
+
+        "tgs+vps": {
+            "partition": "partition_method_random",
+            "readers": {
+                "train": (
+                    (NumpyFolderReader, dict(sort_method=["text"])),
+                    (NumpyFolderReader, dict(sort_method=["text"])),
+                ),
+                "test": (
+                    (NumpyFolderReader, dict(sort_method=["text"])),
+                    (NumpyFolderReader, dict(sort_method=["text"])),
+                ),
+                "val": (
+                    (NumpyFolderReader, dict(sort_method=["text"])),
+                    (NumpyFolderReader, dict(sort_method=["text"])),
+                ),
+            },
+            "data_transforms": TransformPipeline([
+                CastTo("float32"),
+                shared_vps,
+            ]),
+            "label_transforms": TransformPipeline([
+                to_binary_mask,
+                CastTo("int64"),
+                shared_vps,
             ]),
             "out_channels": 1,
         }

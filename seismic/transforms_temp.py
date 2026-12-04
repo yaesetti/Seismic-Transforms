@@ -1,4 +1,4 @@
-from typing import Optional, Tuple
+from typing import Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -114,4 +114,162 @@ class RandomGaussianBlur(_RandomSyncedTransform):
             f"RandomGaussianBlur(num_samples={self.num_samples}, "
             f"kernel_size={self.kernel_size}, sigma_range={self.sigma_range}, "
             f"prob={self.prob}, channel_axis={self.channel_axis})"
+        )
+
+def _vertical_height_axis(x: np.ndarray, channel_axis: int) -> int:
+    """Return the height axis for a 2D image or 3D image with channels."""
+    if x.ndim == 2:
+        return 0
+    if x.ndim != 3:
+        raise ValueError(f"Expected a 2D or 3D array, got shape {x.shape}")
+    channel_axis %= x.ndim
+    return next(axis for axis in range(x.ndim) if axis != channel_axis)
+
+
+def _spatial_shape(x: np.ndarray, channel_axis: int) -> Tuple[int, int]:
+    if x.ndim == 2:
+        return x.shape[0], x.shape[1]
+    if x.ndim != 3:
+        raise ValueError(f"Expected a 2D or 3D array, got shape {x.shape}")
+    channel_axis %= x.ndim
+    axes = [axis for axis in range(x.ndim) if axis != channel_axis]
+    return x.shape[axes[0]], x.shape[axes[1]]
+
+
+def _swap_vertical_patches(
+    x: np.ndarray,
+    patch_fraction: float,
+    permutation: Sequence[int],
+    channel_axis: int,
+) -> np.ndarray:
+    height_axis = _vertical_height_axis(x, channel_axis)
+    height = x.shape[height_axis]
+    if height == 0:
+        raise ValueError("Cannot swap patches in an array with zero height")
+
+    patches = min(height, max(1, round(1.0 / patch_fraction)))
+    order = tuple(permutation)
+    if len(order) != patches or sorted(order) != list(range(patches)):
+        raise ValueError(
+            f"permutation must contain each index from 0 to {patches - 1} once"
+        )
+
+    height_first = np.moveaxis(x, height_axis, 0)
+    bands = np.array_split(height_first, patches, axis=0)
+    swapped = np.concatenate([bands[index] for index in order], axis=0)
+    return np.moveaxis(swapped, 0, height_axis)
+
+
+class VerticalPatchSwap(_Transform):
+    """Reorder vertical bands using an explicit permutation.
+
+    ``permutation`` gives the source band indices in output order. Arrays may
+    be 2D, channels-last 3D, or channels-first 3D; set ``channel_axis`` for
+    3D input. ``patch_fraction`` is the approximate fraction of image height
+    per band. The number of bands is rounded from its reciprocal and the
+    image height is split as evenly as possible.
+    """
+
+    def __init__(
+        self,
+        permutation: Sequence[int],
+        patch_fraction: float = 0.1,
+        channel_axis: int = -1,
+    ):
+        if not 0.0 < patch_fraction <= 1.0:
+            raise ValueError("patch_fraction must be greater than 0 and at most 1")
+        if any(not isinstance(index, (int, np.integer)) for index in permutation):
+            raise TypeError("permutation entries must be integers")
+        self.permutation = tuple(int(index) for index in permutation)
+        self.patch_fraction = float(patch_fraction)
+        self.channel_axis = channel_axis
+
+    def __call__(self, x: np.ndarray) -> np.ndarray:
+        return _swap_vertical_patches(
+            x, self.patch_fraction, self.permutation, self.channel_axis
+        )
+
+    def __str__(self) -> str:
+        return (
+            f"VerticalPatchSwap(permutation={self.permutation}, "
+            f"patch_fraction={self.patch_fraction}, channel_axis={self.channel_axis})"
+        )
+
+
+class _SampledVerticalPatchSwap(_Transform):
+    """Draw a permutation from the first sample and reuse it for the group."""
+
+    def __init__(
+        self,
+        patch_fraction: float,
+        channel_axis: int,
+        rng: np.random.Generator,
+    ):
+        self.patch_fraction = patch_fraction
+        self.channel_axis = channel_axis
+        self.rng = rng
+        self.permutation = None
+        self.spatial_shape = None
+
+    def __call__(self, x: np.ndarray) -> np.ndarray:
+        spatial_shape = _spatial_shape(x, self.channel_axis)
+        if self.spatial_shape is None:
+            self.spatial_shape = spatial_shape
+        elif spatial_shape != self.spatial_shape:
+            raise ValueError(
+                "Synchronized samples must have matching spatial dimensions; "
+                f"expected {self.spatial_shape}, got {spatial_shape}"
+            )
+        height_axis = _vertical_height_axis(x, self.channel_axis)
+        height = x.shape[height_axis]
+        if height == 0:
+            raise ValueError("Cannot swap patches in an array with zero height")
+        num_patches = min(height, max(1, round(1.0 / self.patch_fraction)))
+        if self.permutation is None:
+            self.permutation = tuple(self.rng.permutation(num_patches).tolist())
+        return VerticalPatchSwap(
+            self.permutation,
+            patch_fraction=self.patch_fraction,
+            channel_axis=self.channel_axis,
+        )(x)
+
+
+class RandomVerticalPatchSwap(_RandomSyncedTransform):
+    """Randomly reorder vertical bands, sharing one order across samples.
+
+    Set ``num_samples`` to the number of related arrays to transform with the
+    same sampled permutation (for example, 2 for an image and mask pair).
+    """
+
+    def __init__(
+        self,
+        num_samples: int = 1,
+        patch_fraction: float = 0.1,
+        prob: float = 1.0,
+        channel_axis: int = -1,
+        seed: Optional[int] = None,
+    ):
+        super().__init__(num_samples, seed)
+        if not 0.0 < patch_fraction <= 1.0:
+            raise ValueError("patch_fraction must be greater than 0 and at most 1")
+        if not 0.0 <= prob <= 1.0:
+            raise ValueError("prob must be between 0 and 1")
+        self.patch_fraction = float(patch_fraction)
+        self.prob = prob
+        self.channel_axis = channel_axis
+
+    def select_transform(self):
+        if self.rng.random() < self.prob:
+            return _SampledVerticalPatchSwap(
+                self.patch_fraction,
+                self.channel_axis,
+                self.rng,
+            )
+        return Identity()
+
+    def __str__(self) -> str:
+        return (
+            f"RandomVerticalPatchSwap(num_samples={self.num_samples}, "
+            f"patch_fraction={self.patch_fraction}, prob={self.prob}, "
+            f"channel_axis={self.channel_axis})"
         )
