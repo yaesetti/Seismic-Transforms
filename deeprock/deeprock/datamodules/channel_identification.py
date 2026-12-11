@@ -42,7 +42,7 @@ class BinaryChannelIdentificationDataModule(DeepRockDataModule):
     task = "channel_identification"
 
     shared_hflip = RandomFlip(num_samples=2, possible_axis=-1, prob=0.5)
-    shared_vflip = RandomFlip(num_samples=2, possible_axis=0, prob=0.5)
+    shared_vflip = RandomFlip(num_samples=2, possible_axis=-2, prob=0.5)
 
     shared_crop = RandomCrop(crop_size=(256, 256), num_samples=2, pad_mode="reflect")
 
